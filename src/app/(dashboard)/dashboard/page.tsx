@@ -1,81 +1,272 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useEffect, useState, useRef } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
+
+
+import { motion} from 'framer-motion';
 import RecentActivity from "@/components/RecentActivity";
 import QuickAccess from '@/components/QuickAccess';
 import {
   ShoppingCart,
   Package,
-  ClipboardList,
-  ClipboardCheck,
+
   Users,
-  FileBarChart,
+
   Settings,
-  Download,
+ 
   AlertTriangle,
-  Sun,
-  MoonStar,
-  Bell,
-  User,
+ 
   TrendingUp,
   DollarSign,
   Activity,
-  Search,
+
 } from 'lucide-react';
 
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from 'recharts';
+
+import supabase from '@/lib/supabaseClient';
+import SalesAnalyticsChart from './chart';
 
 const navItems = [{ name: '', path: '/settings', icon: Settings }];
 
-const lowStockItems = [
-  { name: 'Mouse', quantity: 2 },
-  { name: 'Keyboard', quantity: 1 },
-  { name: 'USB Cable', quantity: 3 },
-];
+
 
 const outOfStockItems = [
   { name: 'HDMI Cable', quantity: 0 },
   { name: 'Laptop Charger', quantity: 0 },
 ];
+// types.ts
+interface Product {
+  id: number;
+  name: string;
+  quantity: number;
+  [key: string]: any; // all other fields are fetched, but unused
+}
 
-const topProducts = [
-  { name: 'Wireless Mouse', sales: 1240 },
-  { name: 'Gaming Keyboard', sales: 980 },
-  { name: 'Laptop Stand', sales: 860 },
-  { name: 'Monitor 24"', sales: 750 },
-];
 
-const salesData = [
-  { name: 'Mon', sales: 1200 },
-  { name: 'Tue', sales: 1500 },
-  { name: 'Wed', sales: 1700 },
-  { name: 'Thu', sales: 1600 },
-  { name: 'Fri', sales: 1800 },
-  { name: 'Sat', sales: 2000 },
-  { name: 'Sun', sales: 2200 },
-];
+ interface ProductSales {
+  product_id: string;
+  name: string;
+  sale_count: number;
+}
 
-// Mock data for dashboard metrics
-const todaysSales = 2450;
-const totalOrders = 127;
-const productsSold = 89;
-const avgOrderValue = 19.29;
+
+
+
+
 
 export default function DashboardPage() {
-  const pathname = usePathname();
-  const [user, setUser] = useState({ name: 'Admin' });
+
+const [topProducts1, setTopProducts] = useState<ProductSales[]>([]);
+const  [totalOrders, setTotalOrders] = useState<number>(0);
+    const [todaysSales, setTodaysSales] = useState<number>(0);
+    const [productsSold, setProductsSold] = useState<number>(0);
+     const [avgOrderValue, setAvgOrderValue] = useState<number>(0);
+const [lowStockCount, setLowStockCount] = useState<number>(0);
+  const [outOfStockCount, setOutOfStockCount] = useState<number>(0);
+  const [activeCustomersCount, setActiveCustomersCount] = useState<number>(0)
+   const [revenueGrowth, setRevenueGrowth] = useState<number | null>(null)
+     const [lowStockItems, setLowStockItems] = useState<Product[]>([]);
+
+
+console.log("top",topProducts1)
+
+  useEffect(()=>{
+    const get_orders = async () => {
+      //get low stock products
+     const  { data:hard, error:er } = await supabase
+        .from('products')
+        .select('*'); // fetch all fields
+
+      if (er) {
+        console.error('Error fetching products:', er);
+        setLowStockItems([]);
+      } else {
+        const filtered = hard.filter(
+          (item: Product) => item.quantity > 0 && item.quantity <= 5
+        );
+        setLowStockItems(filtered);
+      }
+      //get top products
+       const { data: salesItems, error: salesItemsError } = await supabase
+        .from('sale_items')
+        .select('product_id');
+
+      if (salesItemsError) {
+        console.error('Error fetching sales items:', salesItemsError);
+        return;
+      }
+
+      // 2. Count occurrences of each product_id
+      const countMap: Record<string, number> = {};
+      salesItems?.forEach(item => {
+        countMap[item.product_id] = (countMap[item.product_id] || 0) + 1;
+      });
+      console.log("the count",countMap)
+
+      // 3. Convert to array and sort
+      const sortedCounts = Object.entries(countMap)
+        .map(([product_id, sale_count]) => ({ product_id, sale_count }))
+        .sort((a, b) => b.sale_count - a.sale_count)
+        .slice(0, 5); // Top 5
+
+      // 4. Fetch product names for top 5 product_ids
+      const productIds = sortedCounts.map(item => item.product_id);
+
+      const { data: productsData, error: productsError } = await supabase
+        .from('products')
+        .select('id, name')
+        .in('id', productIds);
+
+      if (productsError) {
+        console.error('Error fetching product names:', productsError);
+        return;
+      }
+  console.log("the products data",productsData)
+      // 5. Merge product names with counts
+      const finalData: ProductSales[] = sortedCounts.map(item => {
+        const product = productsData?.find(p => p.id ==Number(item.product_id));
+        console.log("the pro",product)
+        return {
+          product_id: item.product_id,
+          name: product?.name || 'Unknown',
+          sale_count: item.sale_count,
+        };
+      });
+
+      setTopProducts(finalData);
+    
+  const { count, error } = await supabase
+    .from('orders')
+    .select('*', { count: 'exact', head: true });
+    console.log("the ",count)
+
+  if (error) {
+    console.error('Error fetching total orders:', error.message);
+    return;
+  }
+
+   setTotalOrders(count || 0)
+  // console.log('Total Orders:', totalOrders);
+  const today = new Date().toISOString().split('T')[0]; // e.g. 2025-08-07
+      const { data: todayOrders, error: salesError } = await supabase
+        .from('orders')
+        .select('total, created_at')
+        .gte('created_at', `${today}T00:00:00`)
+        .lte('created_at', `${today}T23:59:59`);
+
+      if (!salesError && todayOrders) {
+        const total = todayOrders.reduce((sum, order) => sum + order.total, 0);
+        setTodaysSales(total);
+      }
+      //product sold
+      const { data: orderItems } = await supabase.from('order_items').select('quantity')
+    const totalSold = orderItems?.reduce((sum, item) => sum + (item.quantity || 0), 0)
+    setProductsSold(totalSold || 0)
+    //avg order
+    const { data: allOrders } = await supabase
+        .from('orders')
+        .select('total');
+      const orderSum = allOrders?.reduce((acc, item) => acc + item.total, 0) ?? 0;
+      const avgValue = allOrders && allOrders.length > 0 ? orderSum / allOrders.length : 0;
+      setAvgOrderValue(avgValue);
+      //get low stoct and out
+       const { data: products } = await supabase.from("products").select("quantity");
+
+  if (products) {
+    const lowStock = products.filter(p => p.quantity > 0 && p.quantity <= 5).length;
+    const outOfStock = products.filter(p => p.quantity === 0).length;
+    const outproducts=products.filter(p=>p.quantity==0)
+    console.log("out",outproducts)
+    console.log("the out",outOfStock)
+
+    setLowStockCount(lowStock);
+    setOutOfStockCount(outOfStock);
+  }
+      
+  //get active customers
+  const { data } = await supabase
+      .from('orders')
+      .select('customer_name', { count: 'exact', head: false })
+
+    if (error) {
+      console.error('Error fetching active customers:', error)
+      return
+    }
+
+    const uniqueCustomers = new Set(data?.map(order => order.customer_name))
+    setActiveCustomersCount(uniqueCustomers.size)
+    //get reveneu growth
+     const now = new Date()
+      const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+      const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0)
+
+      // Revenue for this month
+      const { data: thisMonthData, error: error1 } = await supabase
+        .from('orders')
+        .select('total')
+        .gte('created_at', startOfThisMonth.toISOString())
+
+      // Revenue for last month
+      const { data: lastMonthData, error: error2 } = await supabase
+        .from('orders')
+        .select('total')
+        .gte('created_at', startOfLastMonth.toISOString())
+        .lte('created_at', endOfLastMonth.toISOString())
+
+      if (error1 || error2) {
+        console.error('Error fetching revenue:', error1 || error2)
+        return
+      }
+
+      const thisMonthRevenue = thisMonthData?.reduce((sum, order) => sum + (order.total || 0), 0)
+      const lastMonthRevenue = lastMonthData?.reduce((sum, order) => sum + (order.total|| 0), 0)
+
+      // Calculate percentage growth
+      let growth = 0
+      if (lastMonthRevenue === 0 && thisMonthRevenue > 0) {
+        growth = 100 // Infinite growth
+      } else if (lastMonthRevenue === 0 && thisMonthRevenue === 0) {
+        growth = 0 // No growth
+      } else {
+        growth = ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
+      }
+
+      setRevenueGrowth(parseFloat(growth.toFixed(2)))
+      //get top products
+      
+
+    
+
+      // Step 2: Group by product_id
+      const salesMap: Record<string, { name: string; count: number }> = {};
+
+      data?.forEach((item: any) => {
+        const pid = item.product_id;
+        const pname = item.products?.name || 'Unknown';
+
+        if (!salesMap[pid]) {
+          salesMap[pid] = { name: pname, count: 1 };
+        } else {
+          salesMap[pid].count += 1;
+        }
+      });
+
+   
+ 
+      
+      
+    
+
+
+};
+get_orders()
+  },[])
+  console.log(totalOrders)
+
+
+  
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-900 dark:via-black dark:to-gray-800 transition-all duration-500">
@@ -165,6 +356,7 @@ export default function DashboardPage() {
             icon={ShoppingCart}
             delay={0.2}
           />
+         
           <StatCard
             title="Products Sold"
             value={productsSold.toString()}
@@ -187,7 +379,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
           <StatCard
             title="Low Stock Items"
-            value={lowStockItems.length.toString()}
+            value={lowStockCount.toString()}
             trend="Need attention"
             trendUp={false}
             icon={AlertTriangle}
@@ -195,7 +387,7 @@ export default function DashboardPage() {
           />
           <StatCard
             title="Out of Stock"
-            value={outOfStockItems.length.toString()}
+            value={outOfStockCount.toString()}
             trend="Requires restocking"
             trendUp={false}
             icon={Package}
@@ -203,95 +395,25 @@ export default function DashboardPage() {
           />
           <StatCard
             title="Active Customers"
-            value="127"
+            value={activeCustomersCount.toString()}
             trend="This week"
             trendUp={true}
             icon={Users}
             delay={0.7}
           />
           <StatCard
-            title="Revenue Growth"
-            value="+18.2%"
-            trend="This month"
-            trendUp={true}
-            icon={TrendingUp}
-            delay={0.8}
-          />
+  title="Revenue Growth"
+  value={`${revenueGrowth?.toFixed(2) ?? '0'}%`}
+  trend="This month"
+  trendUp={true}
+  icon={TrendingUp}
+  delay={0.8}
+/>
+
         </div>
 
         {/* Analytics Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.9, duration: 0.5, ease: [0.21, 0.47, 0.32, 0.98] }}
-          className="group"
-        >
-          <div className="relative overflow-hidden rounded-2xl shadow-[0_8px_30px_rgb(34,197,94,0.12)] dark:shadow-[0_8px_30px_rgb(34,197,94,0.08)] hover:shadow-[0_12px_40px_rgb(34,197,94,0.18)] dark:hover:shadow-[0_12px_40px_rgb(34,197,94,0.12)] transition-all duration-300">
-            {/* Enhanced Gradient Border */}
-            <div className="absolute inset-0 p-[1px] rounded-2xl bg-gradient-to-br from-green-500/25 via-white/15 to-emerald-500/25 dark:from-green-500/20 dark:via-white/8 dark:to-emerald-500/20">
-              {/* Glass Background */}
-              <div className="absolute inset-0 bg-white/90 dark:bg-black/80 backdrop-blur-md rounded-2xl" />
-            </div>
-
-            <div className="relative z-10 p-3">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                  Sales Analytics
-                </h3>
-                <div className="px-2 py-0.5 bg-green-50 dark:bg-green-900/20 rounded-md">
-                  <span className="text-xs font-medium text-green-700 dark:text-green-400">
-                    Last 7 Days
-                  </span>
-                </div>
-              </div>
-              <div className="h-32">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={salesData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e0e7ff" />
-                    <XAxis 
-                      dataKey="name" 
-                      stroke="#6b7280" 
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis 
-                      stroke="#6b7280" 
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(value) => `$${value}`}
-                    />
-                    <Tooltip 
-                      contentStyle={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                        border: 'none',
-                        borderRadius: '16px',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-                        backdropFilter: 'blur(16px)'
-                      }}
-                      formatter={(value) => [`$${value}`, 'Sales']}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="sales" 
-                      stroke="url(#salesGradient)" 
-                      strokeWidth={3}
-                      dot={{ fill: '#10b981', strokeWidth: 2, r: 6 }}
-                      activeDot={{ r: 8, stroke: '#10b981', strokeWidth: 2, fill: '#ffffff' }}
-                    />
-                    <defs>
-                      <linearGradient id="salesGradient" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#10b981" />
-                        <stop offset="100%" stopColor="#059669" />
-                      </linearGradient>
-                    </defs>
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+       <SalesAnalyticsChart/>
 
         {/* Top Products & Low Stock Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
@@ -321,7 +443,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  {topProducts.map((item, idx) => (
+                  {topProducts1.map((item, idx) => (
                     <motion.div 
                       key={idx}
                       initial={{ opacity: 0, x: -20 }}
@@ -344,11 +466,11 @@ export default function DashboardPage() {
                         </motion.div>
                         <div>
                           <h4 className="font-medium text-xs text-gray-900 dark:text-white">{item.name}</h4>
-                          <p className="text-xs text-gray-600 dark:text-gray-400">{item.sales} units</p>
+                          <p className="text-xs text-gray-600 dark:text-gray-400">{item.sale_count} units</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-xs text-gray-900 dark:text-white">{item.sales}</p>
+                        <p className="font-bold text-xs text-gray-900 dark:text-white">{item.sale_count}</p>
                         <p className="text-xs text-gray-600 dark:text-gray-400">Sales</p>
                       </div>
                     </motion.div>
@@ -386,7 +508,7 @@ export default function DashboardPage() {
                 <div className="space-y-1.5">
                   {[...lowStockItems, ...outOfStockItems].slice(0, 5).map((item, index) => (
                     <motion.div
-                      key={item.name}
+                      key={index}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 1.2 + index * 0.1 }}

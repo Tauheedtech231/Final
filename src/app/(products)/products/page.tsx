@@ -16,11 +16,14 @@ import {
   ChevronRight,
   ShoppingCart,
   Loader2,
-  Package
+  Package,
+ 
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import debounce from 'lodash.debounce';
 import Image from "next/image";
+import supabase from "@/lib/supabaseClient";
+import Link from "next/link";
 
 // Define proper types
 type Product = {
@@ -40,54 +43,10 @@ type CartItem = {
   product?: Product;
 };
 
-// Mock data for professional demo
-const mockProducts: Product[] = [
-  {
-    id: 1,
-    name: "Wireless Mouse",
-    price: 1200,
-    images: "/images/mouse.jpeg",
-    sku: "MOU123",
-    unit: "piece",
-    category: "electronics"
-  },
-  {
-    id: 2,
-    name: "Keyboard",
-    price: 2500,
-    images: "/images/keyboard.jpeg",
-    sku: "KEY456",
-    unit: "piece",
-    category: "electronics"
-  },
-  {
-    id: 3,
-    name: "USB Cable",
-    price: 500,
-    images: "/images/usb.jpeg",
-    sku: "USB789",
-    unit: "piece",
-    category: "electronics"
-  },
-  {
-    id: 4,
-    name: "Coffee Beans",
-    price: 800,
-    images: "/Pos1.png",
-    sku: "COF001",
-    unit: "kg",
-    category: "beverages"
-  },
-  {
-    id: 5,
-    name: "Notebook",
-    price: 300,
-    images: "/Pos1.png",
-    sku: "NOT002",
-    unit: "piece",
-    category: "stationery"
-  }
-];
+
+
+
+
 
 const categories = [
   { id: "all", name: "All Products" },
@@ -116,7 +75,7 @@ export default function POS() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const itemsPerPage = 8;
@@ -155,8 +114,30 @@ export default function POS() {
 
   // Initialize with mock data
   useEffect(() => {
-    setProducts(mockProducts);
-    setIsLoading(false);
+    // setProducts(mockProducts);
+    const get_products=async () => {
+      try {
+        const {data ,error}=await supabase.from('products').select('*')
+        console.log("The data",data)
+        if(error){
+          console.log("error occur in database fetching",error)
+        }
+        
+        else{
+          setProducts(data)
+        }
+        
+      } catch (error) {
+        console.log(error)
+        
+      } finally{
+        setIsLoading(false);
+
+      }
+      
+    }
+    get_products()
+    
   }, []);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
@@ -166,17 +147,60 @@ export default function POS() {
   );
 
   // Cart functions with proper typing
-  const addToCart = (productId: number) => {
-    setCart(prev => {
-      const existing = prev.find(item => item.id === productId);
-      if (existing) {
-        return prev.map(item =>
-          item.id === productId ? { ...item, quantity: item.quantity + 1 } : item
-        );
-      }
-      return [...prev, { id: productId, quantity: 1 }];
+  // const addToCart = (productId: number) => {
+  //   setCart(prev => {
+  //     const existing = prev.find(item => item.id === productId);
+  //     if (existing) {
+  //       return prev.map(item =>
+  //         item.id === productId ? { ...item, quantity: item.quantity + 1 } : item
+  //       );
+  //     }
+  //     return [...prev, { id: productId, quantity: 1 }];
+  //   });
+  // };
+  const addToCart = (product: Product) => {
+  setCart(prev => {
+    const existing = prev.find(item => item.id === product.id);
+    if (existing) {
+      return prev.map(item =>
+        item.id === product.id 
+          ? { ...item, quantity: item.quantity + 1 } 
+          : item
+      );
+    }
+    return [...prev, { 
+      id: product.id, 
+      product, // Include the full product object
+      quantity: 1 
+    }];
+  });
+};
+const completeOrder = async () => {
+  try {
+    const res = await fetch('/api/checkout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      // Send only product IDs
+      body: JSON.stringify({
+        cartItems: cartItems.map(item => item.product?.id), // Only IDs
+      }),
     });
-  };
+
+    const data = await res.json();
+
+    if (data.success && data.checkoutUrl) {
+      window.location.href = data.checkoutUrl; // LemonSqueezy URL
+    } else {
+      alert('Checkout failed');
+    }
+  } catch (error) {
+    console.error('Checkout error:', error);
+  }
+};
+
+
 
   const removeFromCart = (productId: number) => {
     setCart(prev => prev.filter(item => item.id !== productId));
@@ -207,17 +231,17 @@ export default function POS() {
   const total = subtotal + tax;
 
   // Complete order function
-  const completeOrder = async () => {
-    if (cartItems.length === 0) return;
+  // const completeOrder = async () => {
+  //   if (cartItems.length === 0) return;
 
-    try {
-      setCart([]);
-      alert("Order completed successfully!");
-    } catch (error) {
-      console.error("Error completing order:", error);
-      alert("Failed to complete order. Please try again.");
-    }
-  };
+  //   try {
+  //     setCart([]);
+  //     alert("Order completed successfully!");
+  //   } catch (error) {
+  //     console.error("Error completing order:", error);
+  //     alert("Failed to complete order. Please try again.");
+  //   }
+  // };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
@@ -382,7 +406,7 @@ export default function POS() {
                                 <Button
                                   size="sm"
                                   className="w-full h-7 text-xs bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 shadow-sm"
-                                  onClick={() => addToCart(product.id)}
+                                  onClick={() => addToCart(product)}
                                 >
                                   <Plus className="h-3 w-3 mr-1" /> Add
                                 </Button>
@@ -601,7 +625,15 @@ export default function POS() {
                   </motion.div>
                 </div>
                 <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                  <Button
+                  {/* <Link href="https://swiftpos.lemonsqueezy.com/buy/bde1c18d-36f3-4450-ad5b-2d4ad31dc3f6">
+                   <Button
+                    className="w-full h-8 text-xs bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    
+                    disabled={cartItems.length === 0}
+                  >
+                    Complete Order
+                  </Button></Link> */}
+                 <Button
                     className="w-full h-8 text-xs bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     onClick={completeOrder}
                     disabled={cartItems.length === 0}

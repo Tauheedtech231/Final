@@ -2,17 +2,25 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import supabase from '@/lib/supabaseClient';
+
 
 export default function AddUserPage() {
   const router = useRouter();
-  const [formData, setFormData] = useState({ name: '', email: '', role: '' });
+
+  const [formData, setFormData] = useState({ 
+    name: '', 
+    email: '', 
+    role: '' 
+  });
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { name, email, role } = formData;
 
@@ -21,18 +29,31 @@ export default function AddUserPage() {
       return;
     }
 
-    const newUser = {
-      id: Date.now(),
-      name,
-      email,
-      role,
-    };
+    setLoading(true);
+    setError('');
 
-    const storedUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    const updatedUsers = [...storedUsers, newUser];
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .insert([
+          {
+            name,
+            email,
+            role,
+            created_at: new Date().toISOString()
+          }
+        ])
+        .select();
 
-    router.push('/users');
+      if (error) throw error;
+
+      router.push('/users');
+    } catch (err) {
+      setError('Failed to add user. Please try again.');
+      console.error('Error adding user:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -51,6 +72,7 @@ export default function AddUserPage() {
               value={formData.name}
               onChange={handleChange}
               placeholder="Ali Khan"
+              required
             />
           </div>
 
@@ -63,6 +85,7 @@ export default function AddUserPage() {
               value={formData.email}
               onChange={handleChange}
               placeholder="ali@example.com"
+              required
             />
           </div>
 
@@ -73,6 +96,7 @@ export default function AddUserPage() {
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               value={formData.role}
               onChange={handleChange}
+              required
             >
               <option value="">Select Role</option>
               <option value="Admin">Admin</option>
@@ -84,9 +108,10 @@ export default function AddUserPage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+              disabled={loading}
             >
-              Save User
+              {loading ? 'Saving...' : 'Save User'}
             </button>
           </div>
         </form>

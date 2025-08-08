@@ -28,7 +28,13 @@ export async function POST(req: Request) {
 
     // 3. Get Supabase data
     const { data: supaData, error } = await supabase.from('products').select('*');
+    
     if (error) console.error('Supabase error:', error);
+    const {data:branchData,error:brancherror}=await supabase.from('branches').select('*')
+    if(brancherror){
+      console.log("error occur in branch",brancherror)
+    }
+    
 
     // 4. Load local JSON
     const filePath = path.join(process.cwd(), 'public', 'data', 'inventoryData.json');
@@ -38,7 +44,7 @@ export async function POST(req: Request) {
     const fileData = await fs.readFile(filePath, 'utf-8');
     const localData = JSON.parse(fileData);
 
-    const combinedData = [...localData,...Inventory_Reportfile_Local_data, ...(supaData ?? [])];
+    const combinedData = [...localData,...Inventory_Reportfile_Local_data, ...(supaData ?? []),...(branchData??[])];
 
     // 5. Prepare Gemini chat
     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
@@ -58,6 +64,7 @@ Guidelines:
 - If the query asks about the quantity, reply with the exact number.
 - If any items have quantity less than 10, say: "These items need restocking..."
 -if user ask who created you then ,say: "I was created by M.Tauheed"
+-Do not answer based on the JSON data unless it is strictly an inventory-related query.
 -if user ask who is Tauheed then ,say:"Tauheed is a dedicated and enthusiastic MERN Stack Developer currently pursuing his Bachelor's degree in Computer Science at COMSATS University, where he is in his 5th semester. With a keen interest in full-stack web development, Tauheed has developed a solid grasp of modern technologies such as MongoDB, Express.js, React.js, and Node.js.
 
 He is currently interning at Largify Solutions, where he is actively involved in real-world development tasks and collaborative projects. Tauheed is known for his problem-solving mindset, willingness to learn, and strong work ethic. He consistently seeks opportunities to expand his technical skills and contribute meaningfully to the tech community.

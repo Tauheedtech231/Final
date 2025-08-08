@@ -3,28 +3,51 @@
 import { BadgeCheck, Clock, Package, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
+import { useEffect, useState } from 'react';
+import supabase from '@/lib/supabaseClient';
 
 export default function OrdersPage() {
-  const orders = [
-    {
-      id: 'ORD001',
-      customer: 'Qudsia',
-      total: 3500,
-      status: 'Pending',
-    },
-    {
-      id: 'ORD002',
-      customer: 'Ayesha',
-      total: 2200,
-      status: 'Completed',
-    },
-    {
-      id: 'ORD003',
-      customer: 'Minahil',
-      total: 4500,
-      status: 'Pending',
-    },
-  ];
+  // const orders = [
+  //   {
+  //     id: 'ORD001',
+  //     customer: 'Qudsia',
+  //     total: 3500,
+  //     status: 'Pending',
+  //   },
+  //   {
+  //     id: 'ORD002',
+  //     customer: 'Ayesha',
+  //     total: 2200,
+  //     status: 'Completed',
+  //   },
+  //   {
+  //     id: 'ORD003',
+  //     customer: 'Minahil',
+  //     total: 4500,
+  //     status: 'Pending',
+  //   },
+  // ];
+ const [orders, setOrders] = useState<any[]>([]);
+const [loading, setLoading] = useState(true);
+useEffect(() => {
+  const fetchOrders = async () => {
+    const { data, error } = await supabase
+      .from('orders') // your orders table
+       .select('*')
+      
+   console.log(data)
+    if (error) {
+      console.error("Error fetching orders:", error);
+    } else {
+     
+      setOrders(data);
+    }
+
+    setLoading(false);
+  };
+
+  fetchOrders();
+}, []);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -104,7 +127,7 @@ export default function OrdersPage() {
                       className="border-b border-white/20 dark:border-gray-600/20 hover:bg-white/30 dark:hover:bg-gray-700/30 transition-all duration-300"
                     >
                       <td className="p-4 font-medium text-gray-800 dark:text-gray-200">{order.id}</td>
-                      <td className="p-4 text-gray-700 dark:text-gray-300">{order.customer}</td>
+                      <td className="p-4 text-gray-700 dark:text-gray-300">{order.customer_name}</td>
                       <td className="p-4 font-semibold text-gray-800 dark:text-gray-200">Rs. {order.total.toLocaleString()}</td>
                       <td className="p-4">{getStatusBadge(order.status)}</td>
                       <td className="p-4 text-center">

@@ -1,12 +1,7 @@
-/**
- * @description: Enhanced Header with professional styling and theme toggle for POS
- * @version: 2.0.0
- * @date: 2025-01-27
- */
 
 "use client";
 import { useState, useEffect } from "react";
-import { Menu, Bell, ChevronDown } from "lucide-react";
+import { Menu, Bell,Moon,Sun, ChevronDown } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
@@ -27,6 +22,21 @@ export default function Header({ onToggle, collapsed }: HeaderProps) {
     const [scrolled, setScrolled] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
     const [notificationCount] = useState(2);
+
+    const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    const isDark = localStorage.getItem('theme') === 'dark';
+    setDarkMode(isDark);
+    document.documentElement.classList.toggle('dark', isDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const newMode = !darkMode;
+    setDarkMode(newMode);
+    localStorage.setItem('theme', newMode ? 'dark' : 'light');
+    document.documentElement.classList.toggle('dark', newMode);
+  };
 
 
     // Handle scroll effect
@@ -50,6 +60,7 @@ export default function Header({ onToggle, collapsed }: HeaderProps) {
                 "hover:shadow-[0_15px_50px_rgb(34,197,94,0.25)] dark:hover:shadow-[0_15px_50px_rgb(34,197,94,0.15)]",
                 scrolled ? "shadow-[0_12px_40px_rgb(34,197,94,0.25)] dark:shadow-[0_12px_40px_rgb(34,197,94,0.12)]" : ""
             )}
+            
         >
             {/* Elegant Glass Background with Gradient Border */}
             <div className="absolute inset-0 rounded-xl overflow-hidden">
@@ -57,10 +68,13 @@ export default function Header({ onToggle, collapsed }: HeaderProps) {
                 <div className="absolute inset-0 bg-gradient-to-r from-green-500/5 via-transparent to-green-500/5 dark:from-green-500/10 dark:via-transparent dark:to-green-500/10 rounded-xl blur-xl" />
 
                 {/* Gradient Border Effect */}
+                
                 <div className="absolute inset-0 p-[1px] rounded-xl bg-gradient-to-br from-green-500/30 via-white/20 to-emerald-500/30 dark:from-green-500/20 dark:via-white/10 dark:to-emerald-500/20">
                     {/* Glass Background */}
                     <div className="absolute inset-0 bg-white/90 dark:bg-black/80 backdrop-blur-md rounded-xl" />
                 </div>
+
+                
 
                 {/* Subtle Background Patterns */}
                 <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]">
@@ -68,9 +82,11 @@ export default function Header({ onToggle, collapsed }: HeaderProps) {
                     <div className="absolute bottom-0 right-0 w-full h-full bg-[radial-gradient(circle_at_70%_50%,rgba(16,185,129,0.4),transparent_70%)]" />
                 </div>
             </div>
+            
 
             {/* Left Section */}
             <div className="relative z-10 flex items-center space-x-4">
+                
                 {onToggle && (
                     <button
                         onClick={onToggle}
@@ -128,6 +144,8 @@ export default function Header({ onToggle, collapsed }: HeaderProps) {
                         )}
                     </motion.button>
 
+                    
+
                     {/* Notification Dropdown */}
                     {showNotifications && (
                         <motion.div
@@ -154,6 +172,26 @@ export default function Header({ onToggle, collapsed }: HeaderProps) {
                         </motion.div>
                     )}
                 </div>
+
+                {/* Theme Toggle */}
+<motion.button
+  whileHover={{ scale: 1.1 }}
+  whileTap={{ scale: 0.95 }}
+  onClick={toggleTheme}
+  className="p-2 rounded-lg bg-gradient-to-r from-green-500/10 to-green-500/5 dark:from-green-500/20 dark:to-green-500/10 hover:from-green-500/20 hover:to-green-500/10 dark:hover:from-green-500/30 dark:hover:to-green-500/20 transition-all duration-300 shadow-sm hover:shadow-md border border-green-500/10 dark:border-green-500/20"
+>
+  {darkMode ? (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-yellow-400" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2a1 1 0 0 1 1 1v1.26a9 9 0 1 1-2 0V3a1 1 0 0 1 1-1z" />
+    </svg>
+  ) : (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-gray-700 dark:text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 1v2m0 18v2m9-9h-2M5 12H3m15.54 6.36l-1.41-1.41M6.34 6.34L4.93 4.93m0 14.14 1.41-1.41m12.02-12.02-1.41 1.41" />
+    </svg>
+  )}
+</motion.button>
+
 
                 {/* User Profile */}
                 <div className="flex items-center space-x-3">

@@ -7,20 +7,69 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import supabase from '@/lib/supabaseClient';
+
 type User = {
-  id: number;
+  id: string; // Changed from number to string for UUID
   name: string;
   email: string;
   role: string;
+  created_at?: string;
 };
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
 
+  const router = useRouter();
+
+  // Fetch users from Supabase
   useEffect(() => {
-    const storedUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    setUsers(storedUsers);
+    const fetchUsers = async () => {
+      try {
+        setLoading(true);
+        const { data, error } = await supabase
+          .from('users')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        setUsers(data || []);
+      } catch (error) {
+        console.error('Error fetching users:', error);
+        toast.error('Failed to load users');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUsers();
   }, []);
+
+  // Delete user function
+  const deleteUser = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this user?')) return;
+    
+    try {
+      setLoading(true);
+      const { error } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setUsers(users.filter(user => user.id !== id));
+      toast.success('User deleted successfully');
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      toast.error('Failed to delete user');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-4">
@@ -54,7 +103,11 @@ export default function UsersPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            {users.length === 0 ? (
+            {loading ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500 dark:text-gray-400 text-sm">Loading users...</p>
+              </div>
+            ) : users.length === 0 ? (
               <div className="text-center py-8">
                 <Users className="h-12 w-12 text-gray-400 mx-auto mb-3" />
                 <p className="text-gray-500 dark:text-gray-400 text-sm">No users found.</p>
@@ -68,13 +121,14 @@ export default function UsersPage() {
                       <th className="py-2 text-xs font-medium uppercase tracking-wider">Name</th>
                       <th className="py-2 text-xs font-medium uppercase tracking-wider">Email</th>
                       <th className="py-2 text-xs font-medium uppercase tracking-wider">Role</th>
+                      <th className="py-2 text-xs font-medium uppercase tracking-wider">Created</th>
                       <th className="py-2 text-xs font-medium uppercase tracking-wider text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map((user, index) => (
+                    {users.map((user) => (
                       <tr
-                        key={user.id || index}
+                        key={user.id}
                         className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
                       >
                         <td className="py-3 text-gray-900 dark:text-gray-100 font-medium">{user.name}</td>
@@ -84,15 +138,27 @@ export default function UsersPage() {
                             {user.role}
                           </Badge>
                         </td>
+                        <td className="py-3 text-gray-500 dark:text-gray-400 text-xs">
+                          {new Date(user.created_at || '').toLocaleDateString()}
+                        </td>
                         <td className="py-3 text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-green-500 hover:text-green-700 hover:bg-green-50">
-                              <Edit2 className="h-3 w-3" />
-                            </Button>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50">
+                            
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                              onClick={() => deleteUser(user.id)}
+                              disabled={loading}
+                            >
                               <Trash2 className="h-3 w-3" />
                             </Button>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-gray-500 hover:text-gray-700 hover:bg-gray-50">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-7 w-7 p-0 text-gray-500 hover:text-gray-700 hover:bg-gray-50"
+                              onClick={() => router.push(`/users/permissions/${user.id}`)}
+                            >
                               <UserCog className="h-3 w-3" />
                             </Button>
                           </div>

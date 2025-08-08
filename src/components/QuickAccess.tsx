@@ -19,7 +19,7 @@ export default function QuickAccess() {
       <div className="grid grid-cols-2 gap-3">
         {/* Create Order */}
         <Link
-          href="/sales/create"
+          href="/sales"
           className="flex flex-col items-center bg-teal-50 dark:bg-teal-900 hover:bg-teal-100 dark:hover:bg-teal-800 text-teal-900 dark:text-teal-100 p-3 rounded-xl shadow-sm transition"
         >
           <PlusCircle className="w-5 h-5 mb-1" />
@@ -31,7 +31,7 @@ export default function QuickAccess() {
 
         {/* Add Customer */}
         <Link
-          href="/customers/add"
+          href="/customers?tab=add"
           className="flex flex-col items-center bg-green-50 dark:bg-green-900 hover:bg-green-100 dark:hover:bg-green-800 text-green-900 dark:text-green-100 p-3 rounded-xl shadow-sm transition"
         >
           <UserPlus className="w-5 h-5 mb-1" />
@@ -51,6 +51,17 @@ export default function QuickAccess() {
           <p className="text-[10px] text-gray-500 dark:text-gray-300 text-center mt-1">
             View report insights.
           </p>
+        </Link>
+         <Link
+          href="/products/allproducts/addproduct"
+          className="flex flex-col items-center bg-green-50 dark:bg-green-900 hover:bg-green-100 dark:hover:bg-green-800 text-green-900 dark:text-green-100 p-3 rounded-xl shadow-sm transition"
+        >
+          <UserPlus className="w-5 h-5 mb-1" />
+          <span className="font-medium text-sm">Add Products</span>
+           <p className="text-[10px] text-gray-500 dark:text-gray-300 text-center mt-1">
+    Add new items to inventory.
+  </p>
+          
         </Link>
 
         {/* Manage Inventory */}

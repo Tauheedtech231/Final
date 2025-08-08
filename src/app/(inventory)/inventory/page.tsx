@@ -26,131 +26,21 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import AIChatModal from './chat';
+import supabase from '@/lib/supabaseClient';
 
 interface InventoryItem {
   id: number;
-  dateTime: string;
-  user: string;
-  type: 'In' | 'Out';
-  quantity: string;
-  remarks: string;
-}
-
-function AIChatModal({
-  open,
-  onClose,
-  inventory
-}: {
-  open: boolean;
-  onClose: () => void;
-  inventory: InventoryItem[];
-}) {
-  const [query, setQuery] = useState('');
-  const [chatResponse, setChatResponse] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleChat = async () => {
-    if (!query.trim()) return;
-
-    setChatResponse('');
-    setIsLoading(true);
-
-    try {
-      const res = await fetch('/api/generate-fields-from-image/analize-inventory', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: query,
-          inventoryData: JSON.stringify(inventory)
-        }),
-      });
-
-      if (!res.body) throw new Error('No response body');
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let done = false;
-
-      while (!done) {
-        const { value, done: doneReading } = await reader.read();
-        done = doneReading;
-        const chunk = decoder.decode(value);
-        setChatResponse((prev) => prev + chunk);
-      }
-    } catch (err) {
-      setChatResponse('⚠️ Error talking to AI. Please try again.');
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
+  created_at: string;
+  users: {
+    name: string;
   };
-
-  return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-2xl max-h-[80vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Brain className="h-5 w-5 text-purple-600" />
-            AI Inventory Assistant
-          </DialogTitle>
-          <DialogDescription>
-            Ask natural language questions about your inventory data
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto mb-4">
-          {chatResponse ? (
-            <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800 border">
-              <div className="flex items-start gap-3">
-                <Avatar className="h-8 w-8 mt-0.5">
-                  <AvatarImage src="/ai-avatar.png" />
-                  <AvatarFallback className="bg-purple-500 text-white text-xs">
-                    AI
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <p className="whitespace-pre-wrap text-gray-800 dark:text-gray-200">
-                    {chatResponse}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="h-full flex items-center justify-center text-center p-8">
-              <div>
-                <div className="mx-auto w-16 h-16 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mb-4">
-                  <Brain className="h-8 w-8 text-purple-600" />
-                </div>
-                <h3 className="text-lg font-medium mb-2">Drop Your Query</h3>
-                <p className="text-sm text-muted-foreground">
-                  What items need restocking? or Show me recent outbound items
-                </p>
-
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex gap-2">
-          <Input
-            placeholder="Type your question..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleChat()}
-            className="flex-1"
-          />
-          <Button onClick={handleChat} disabled={isLoading}>
-            {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-            <span className="ml-2">Ask</span>
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  products: {
+    name: string;
+  };
+  type: 'In' | 'Out';
+  quantity: number;
+  remarks: string;
 }
 
 export default function InventoryPage() {
@@ -162,58 +52,48 @@ export default function InventoryPage() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'transactions'>('dashboard');
   const [showChat, setShowChat] = useState(false);
 
-  // Mock inventory data
-  const mockInventoryData: InventoryItem[] = [
-    {
-      id: 1,
-      dateTime: '2024-01-15T10:30:00Z',
-      user: 'John Smith',
-      type: 'In',
-      quantity: '50 units',
-      remarks: 'New stock arrival - Electronics'
-    },
-    {
-      id: 2,
-      dateTime: '2024-01-15T14:20:00Z',
-      user: 'Sarah Johnson',
-      type: 'Out',
-      quantity: '25 units',
-      remarks: 'Sale to customer - Mobile phones'
-    },
-    {
-      id: 3,
-      dateTime: '2024-01-16T09:15:00Z',
-      user: 'Mike Wilson',
-      type: 'In',
-      quantity: '100 units',
-      remarks: 'Restocking - Office supplies'
-    },
-    {
-      id: 4,
-      dateTime: '2024-01-16T16:45:00Z',
-      user: 'Emily Davis',
-      type: 'Out',
-      quantity: '15 units',
-      remarks: 'Bulk order fulfillment'
-    }
-  ];
-
-  // Initialize with mock data
   useEffect(() => {
     setIsDataLoading(true);
-    // Simulate loading delay
-    setTimeout(() => {
-      setInventory(mockInventoryData);
-      setFilteredInventory(mockInventoryData);
+
+    const get_inventory_data = async () => {
+      const { data, error } = await supabase
+        .from('inventory_transactions')
+        .select(`
+          id,
+          quantity,
+          type,
+          remarks,
+          created_at,
+          products (
+            name
+          ),
+          users (
+            name
+          )
+        `)
+        .order('created_at', { ascending: false });
+        console.log("data",data)
+
+      if (error) {
+        console.error("Error fetching inventory transactions:", error);
+        toast.error("Failed to load inventory data");
+      } else {
+        setInventory(data as any );
+        setFilteredInventory(data as any);
+      }
+
       setIsDataLoading(false);
-    }, 1000);
+    };
+
+    get_inventory_data();
   }, []);
 
   // Search and filter functionality
   useEffect(() => {
     const filtered = inventory.filter(
       (item) =>
-        item.user.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.users?.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.products?.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.remarks.toLowerCase().includes(searchQuery.toLowerCase())
     );
@@ -225,10 +105,24 @@ export default function InventoryPage() {
     const sortableItems = [...filteredInventory];
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
-        if (a[sortConfig.key] < b[sortConfig.key]) {
+        // Handle nested properties
+        let aValue: any, bValue: any;
+        
+        if (sortConfig.key === 'users') {
+          aValue = a.users?.name || '';
+          bValue = b.users?.name || '';
+        } else if (sortConfig.key === 'products') {
+          aValue = a.products?.name || '';
+          bValue = b.products?.name || '';
+        } else {
+          aValue = a[sortConfig.key];
+          bValue = b[sortConfig.key];
+        }
+
+        if (aValue < bValue) {
           return sortConfig.direction === 'asc' ? -1 : 1;
         }
-        if (a[sortConfig.key] > b[sortConfig.key]) {
+        if (aValue > bValue) {
           return sortConfig.direction === 'asc' ? 1 : -1;
         }
         return 0;
@@ -249,11 +143,12 @@ export default function InventoryPage() {
   const handleExport = () => {
     try {
       const csvContent = [
-        ['ID', 'DateTime', 'User', 'Type', 'Quantity', 'Remarks'],
+        ['ID', 'Date/Time', 'User', 'Product', 'Type', 'Quantity', 'Remarks'],
         ...sortedInventory.map((item) => [
           item.id,
-          item.dateTime,
-          item.user,
+          formatDate(item.created_at),
+          item.users?.name,
+          item.products?.name,
           item.type,
           item.quantity,
           item.remarks,
@@ -292,8 +187,11 @@ export default function InventoryPage() {
     totalTransactions: inventory.length,
     inbound: inventory.filter(i => i.type === 'In').length,
     outbound: inventory.filter(i => i.type === 'Out').length,
+    totalQuantity: inventory.reduce((sum, item) => sum + item.quantity, 0),
+    inboundQuantity: inventory.filter(i => i.type === 'In').reduce((sum, item) => sum + item.quantity, 0),
+    outboundQuantity: inventory.filter(i => i.type === 'Out').reduce((sum, item) => sum + item.quantity, 0),
   };
-
+ console.log("the ",stats)
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 dark:from-gray-900 dark:via-green-900/20 dark:to-emerald-900/20">
       <div className="p-4 max-w-7xl mx-auto">
@@ -370,9 +268,26 @@ export default function InventoryPage() {
           inventory={inventory}
         />
 
-        {/* Rest of your component remains the same */}
+        {/* Search Bar */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="mb-6"
+        >
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Input
+              type="text"
+              placeholder="Search transactions by user, product, type or remarks..."
+              className="pl-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border border-white/20 dark:border-gray-600/20 shadow-sm"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </motion.div>
 
-        {/* ... (keep all your existing navigation tabs, search bar, and content sections) ... */}
+        {/* Navigation Tabs */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -405,8 +320,6 @@ export default function InventoryPage() {
           </motion.button>
         </motion.div>
 
-
-
         {/* Main Content */}
         <AnimatePresence mode="wait">
           {activeTab === 'dashboard' ? (
@@ -419,6 +332,7 @@ export default function InventoryPage() {
             >
               {/* Stats Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                {/* Total Transactions Card */}
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -435,7 +349,6 @@ export default function InventoryPage() {
                           ) : (
                             <p className="text-2xl font-bold mt-1 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                               {stats.totalTransactions}
-                              <span className="ml-1 text-xs font-normal text-green-600">+12%</span>
                             </p>
                           )}
                         </div>
@@ -443,15 +356,11 @@ export default function InventoryPage() {
                           <BarChart2 className="h-4 w-4 text-blue-600" />
                         </div>
                       </div>
-                      <div className="mt-3">
-                        <div className="h-1.5 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                          <div className="h-full w-3/4 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full"></div>
-                        </div>
-                      </div>
                     </CardContent>
                   </Card>
                 </motion.div>
 
+                {/* Inbound Card */}
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -467,8 +376,7 @@ export default function InventoryPage() {
                             <Skeleton className="h-6 w-20 mt-1 rounded-md" />
                           ) : (
                             <p className="text-2xl font-bold mt-1 bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-                              {stats.inbound}
-                              <span className="ml-1 text-xs font-normal text-green-600">+5.2%</span>
+                              {stats.inbound} ({stats.inboundQuantity} units)
                             </p>
                           )}
                         </div>
@@ -476,15 +384,11 @@ export default function InventoryPage() {
                           <PackageCheck className="h-4 w-4 text-green-600" />
                         </div>
                       </div>
-                      <div className="mt-3">
-                        <div className="h-1.5 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                          <div className="h-full w-3/4 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full"></div>
-                        </div>
-                      </div>
                     </CardContent>
                   </Card>
                 </motion.div>
 
+                {/* Outbound Card */}
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -500,18 +404,12 @@ export default function InventoryPage() {
                             <Skeleton className="h-6 w-16 mt-1 rounded-md" />
                           ) : (
                             <p className="text-2xl font-bold mt-1 bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-transparent">
-                              {stats.outbound}
-                              <span className="ml-1 text-xs font-normal text-red-600">-3.8%</span>
+                              {stats.outbound} ({stats.outboundQuantity} units)
                             </p>
                           )}
                         </div>
                         <div className="p-2 rounded-lg bg-gradient-to-br from-red-100 to-pink-100 dark:from-red-900/30 dark:to-pink-900/30">
                           <PackageX className="h-4 w-4 text-red-600" />
-                        </div>
-                      </div>
-                      <div className="mt-3">
-                        <div className="h-1.5 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                          <div className="h-full w-3/4 bg-gradient-to-r from-red-500 to-pink-500 rounded-full"></div>
                         </div>
                       </div>
                     </CardContent>
@@ -563,9 +461,11 @@ export default function InventoryPage() {
                                 )}
                               </div>
                               <div>
-                                <p className="font-medium text-gray-800 dark:text-gray-200 text-sm">{item.remarks}</p>
+                                <p className="font-medium text-gray-800 dark:text-gray-200 text-sm">
+                                  {item.products?.name} - {item.remarks}
+                                </p>
                                 <p className="text-xs text-gray-600 dark:text-gray-400">
-                                  {formatDate(item.dateTime)} • {item.user}
+                                  {formatDate(item.created_at)} • {item.users?.name}
                                 </p>
                               </div>
                             </div>
@@ -576,7 +476,7 @@ export default function InventoryPage() {
                                   : 'bg-gradient-to-r from-red-500 to-pink-500 text-white border-0'
                                 }`}
                             >
-                              {item.type} {item.quantity}
+                              {item.type} {item.quantity} units
                             </Badge>
                           </motion.div>
                         ))}
@@ -647,11 +547,11 @@ export default function InventoryPage() {
                             </TableHead>
                             <TableHead
                               className="cursor-pointer hover:bg-white/50 dark:hover:bg-gray-700/50 transition-all duration-200 rounded-lg font-semibold text-gray-700 dark:text-gray-300 text-xs py-2"
-                              onClick={() => requestSort('dateTime')}
+                              onClick={() => requestSort('created_at')}
                             >
                               <div className="flex items-center gap-1">
                                 Date/Time
-                                {sortConfig?.key === 'dateTime' && (
+                                {sortConfig?.key === 'created_at' && (
                                   sortConfig.direction === 'asc' ? (
                                     <ArrowUpDown className="h-3 w-3 opacity-50" />
                                   ) : (
@@ -662,11 +562,26 @@ export default function InventoryPage() {
                             </TableHead>
                             <TableHead
                               className="cursor-pointer hover:bg-white/50 dark:hover:bg-gray-700/50 transition-all duration-200 rounded-lg font-semibold text-gray-700 dark:text-gray-300 text-xs py-2"
-                              onClick={() => requestSort('user')}
+                              onClick={() => requestSort('users')}
                             >
                               <div className="flex items-center gap-1">
                                 User
-                                {sortConfig?.key === 'user' && (
+                                {sortConfig?.key === 'users' && (
+                                  sortConfig.direction === 'asc' ? (
+                                    <ArrowUpDown className="h-3 w-3 opacity-50" />
+                                  ) : (
+                                    <ArrowUpDown className="h-3 w-3 opacity-50 rotate-180" />
+                                  )
+                                )}
+                              </div>
+                            </TableHead>
+                            <TableHead
+                              className="cursor-pointer hover:bg-white/50 dark:hover:bg-gray-700/50 transition-all duration-200 rounded-lg font-semibold text-gray-700 dark:text-gray-300 text-xs py-2"
+                              onClick={() => requestSort('products')}
+                            >
+                              <div className="flex items-center gap-1">
+                                Product
+                                {sortConfig?.key === 'products' && (
                                   sortConfig.direction === 'asc' ? (
                                     <ArrowUpDown className="h-3 w-3 opacity-50" />
                                   ) : (
@@ -719,19 +634,22 @@ export default function InventoryPage() {
                                 className="border-b border-white/10 dark:border-gray-600/10 hover:bg-white/30 dark:hover:bg-gray-700/30 transition-all duration-200"
                               >
                                 <TableCell className="font-medium text-gray-800 dark:text-gray-200 py-2 text-sm">{item.id}</TableCell>
-                                <TableCell className="text-gray-700 dark:text-gray-300 py-2 text-sm">{formatDate(item.dateTime)}</TableCell>
+                                <TableCell className="text-gray-700 dark:text-gray-300 py-2 text-sm">{formatDate(item.created_at)}</TableCell>
                                 <TableCell className="py-2">
                                   <div className="flex items-center gap-2">
                                     <Avatar className="h-5 w-5">
                                       <AvatarFallback className="text-xs bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 text-green-600 dark:text-green-400">
-                                        {item.user
-                                          .split(' ')
+                                        {item.users?.name
+                                          ?.split(' ')
                                           .map((n) => n[0])
                                           .join('')}
                                       </AvatarFallback>
                                     </Avatar>
-                                    <span className="text-gray-700 dark:text-gray-300 text-sm">{item.user}</span>
+                                    <span className="text-gray-700 dark:text-gray-300 text-sm">{item.users?.name}</span>
                                   </div>
+                                </TableCell>
+                                <TableCell className="text-gray-700 dark:text-gray-300 py-2 text-sm">
+                                  {item.products?.name}
                                 </TableCell>
                                 <TableCell className="py-2">
                                   <Badge
@@ -750,7 +668,7 @@ export default function InventoryPage() {
                                       : 'text-red-600 dark:text-red-400'
                                     }`}
                                 >
-                                  {item.quantity}
+                                  {item.quantity} units
                                 </TableCell>
                                 <TableCell className="text-gray-600 dark:text-gray-400 py-2 text-sm">
                                   {item.remarks}
@@ -760,7 +678,7 @@ export default function InventoryPage() {
                           ) : (
                             <TableRow>
                               <TableCell
-                                colSpan={6}
+                                colSpan={7}
                                 className="h-[300px] text-center"
                               >
                                 <motion.div
@@ -787,10 +705,7 @@ export default function InventoryPage() {
             </motion.div>
           )}
         </AnimatePresence>
-
       </div>
-
-     
-      </div>
-  )
+    </div>
+  );
 }

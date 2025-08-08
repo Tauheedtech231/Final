@@ -11,45 +11,62 @@ import { Input } from "@/components/ui/input";
 import { useCartStore } from "@/lib/cartStore";
 import { Button } from "@/components/ui/button";
 import { Search, ShoppingCart, BarChart3 } from "lucide-react";
+import supabase from "@/lib/supabaseClient";
 
-const mockProducts = [
-  {
-    id: 1,
-    name: "Wireless Mouse",
-    price: 1200,
-    image: "/images/mouse.jpeg",
-    sku: "MOU123",
-  },
-  {
-    id: 2,
-    name: "Keyboard",
-    price: 2500,
-    image: "/images/keyboard.jpeg",
-    sku: "KEY456",
-  },
-  {
-    id: 3,
-    name: "USB Cable",
-    price: 500,
-    image: "/images/usb.jpeg",
-    sku: "USB789",
-  },
-];
+
+interface Product {
+  id: number;
+  name: string;
+  price: number;
+  image: string;
+  sku: string;
+}
 
 export default function SalesPage() {
   const { addToCart } = useCartStore();
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") || "new";
-
   const [search, setSearch] = useState("");
-  
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .order('name', { ascending: true });
+          console.log("products",data)
+
+        if (error) throw error;
+     setProducts(
+  data.map((product) => ({
+    ...product,
+    image: product.images ?? null, // image field set ho raha
+  }))
+);
+
+
+      } catch (error) {
+        console.error('Error fetching products:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
   // Memoize filtered products for better performance
   const filteredProducts = useMemo(() => {
-    if (!search.trim()) return mockProducts;
-    return mockProducts.filter((p) =>
+    if (!search.trim()) return products;
+    return products.filter((p) =>
       p.name.toLowerCase().includes(search.toLowerCase())
     );
-  }, [search]);
+  }, [search, products]);
   
   // Memoize search handler to prevent unnecessary re-renders
   const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -159,7 +176,7 @@ export default function SalesPage() {
 
             <div className="flex items-center gap-2">
               <BarcodeScanner
-                products={mockProducts}
+                products={products}
                 onScan={(product) => addToCart(product)}
               />
               <CartDrawer />
@@ -174,37 +191,53 @@ export default function SalesPage() {
           transition={{ delay: 0.15 }}
           className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border border-white/30 dark:border-gray-600/30 rounded-xl p-3 shadow-lg"
         >
-          <AnimatePresence mode="wait">
-            {filteredProducts.length > 0 ? (
-              <motion.div 
-                key="products"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2"
-              >
-                {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="no-products"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="text-center py-6"
-              >
-                <div className="bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg p-4">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    No products found matching your search.
-                  </p>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {loading ? (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-center py-6"
+            >
+              <div className="bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg p-4">
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Loading products...
+                </p>
+              </div>
+            </motion.div>
+          ) : (
+            <AnimatePresence mode="wait">
+              {filteredProducts.length > 0 ? (
+                <motion.div 
+                  key="products"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2"
+                >
+                  {filteredProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="no-products"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="text-center py-6"
+                >
+                  <div className="bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg p-4">
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {products.length === 0 
+                        ? "No products available." 
+                        : "No products found matching your search."}
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          )}
         </motion.div>
       </motion.div>
     </div>

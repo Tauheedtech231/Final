@@ -10,7 +10,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Plus, Minus, Trash2, CreditCard } from "lucide-react";
+import { ShoppingCart, Plus, Minus, Trash2, CreditCard} from "lucide-react";
+import Link from "next/link";
 
 export default function CartDrawer() {
   const {
@@ -28,10 +29,11 @@ export default function CartDrawer() {
     cart.reduce((acc, item) => acc + item.price * item.quantity, 0), 
     [cart]
   );
+  //handle checkout
 
-  const handleCheckout = useCallback(() => {
-    router.push("/checkout");
-  }, [router]);
+  // const handleCheckout = useCallback(() => {
+  //   router.push("/checkout");
+  // }, [router]);
 
   return (
     <Sheet>
@@ -128,14 +130,16 @@ export default function CartDrawer() {
                  {cart.length} item{cart.length > 1 ? 's' : ''}
                </p>
              </div>
+             <Link href="https://swiftpos.lemonsqueezy.com/buy/bde1c18d-36f3-4450-ad5b-2d4ad31dc3f6">
              <Button 
                size="sm"
                className="w-full h-8 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-xs font-semibold shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-[1.02]" 
-               onClick={handleCheckout}
+              
              >
                <CreditCard className="h-3 w-3 mr-1" />
                Proceed to Checkout
-             </Button>
+             </Button></Link>
+             
              <Button 
                size="sm"
                variant="outline" 

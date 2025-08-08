@@ -31,7 +31,7 @@ function ProductCard({ product }: { product: Product }) {
         <CardContent className="p-2">
           <div className="relative overflow-hidden rounded-lg mb-2">
             <img
-              src={product.image}
+              src={product.image || '/Pos1.png'}
               alt={product.name}
               className="w-full h-20 object-contain bg-gray-50 dark:bg-gray-700 rounded-lg"
               loading="lazy"
